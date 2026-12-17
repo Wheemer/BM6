@@ -1,0 +1,1 @@
+Preserves the deployed BM6 integration, including battery curves, battery selection controls, diagnostics and connection handling. Marketplace now installs from the standard integration folder. Validation: deployed production-file equality, Python syntax and platform packaging checks; active deployment sensor verification.

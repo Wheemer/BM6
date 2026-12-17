@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Dict, Optional, final
 import logging
+import sys
+from importlib import reload
 
 from homeassistant.core import HomeAssistant
 from homeassistant.components.sensor import (
@@ -35,12 +37,18 @@ from .const import (
     KEY_SOC_MIN,
     KEY_SOD_MAX,
     KEY_SOD_MIN,
+    KEY_VOLTAGE_CHANGE,
+    KEY_VOLTAGE_TREND,
+    KEY_POWER_DIRECTION,
+    KEY_TARGET_VOLTAGE,
     KEY_VOLTAGE_CORRECTED,
     KEY_VOLTAGE_DEVICE,
+    KEY_VOLTAGE_TO_TARGET,
     KEY_TEMPERATURE_CORRECTED,
     KEY_TEMPERATURE_DEVICE,
     KEY_TEMPERATURE_UNIT,
     KEY_PERCENTAGE,
+    KEY_SOC_VOLTAGE,
     KEY_STATE,
     KEY_RSSI,
     KEY_DEVICE_PERCENTAGE,
@@ -51,6 +59,7 @@ from .const import (
     TRANSLATION_KEY_VOLTAGE,
     TRANSLATION_KEY_TEMPERATURE,
     TRANSLATION_KEY_PERCENTAGE,
+    TRANSLATION_KEY_POWER_DIRECTION,
     TRANSLATION_KEY_STATE,
     TRANSLATION_KEY_RSSI,
     TRANSLATION_KEY_DEVICE_PERCENTAGE,
@@ -66,6 +75,11 @@ if TYPE_CHECKING:
     from .coordinator import BM6DataUpdateCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+KEY_AVAILABLE = "available"
+KEY_LAST_SUCCESSFUL_UPDATE = "last_successful_update"
+KEY_LAST_READ_ERROR = "last_read_error"
+KEY_CONSECUTIVE_FAILURES = "consecutive_failures"
+KEY_STALE_SECONDS = "stale_seconds"
 
 
 async def async_setup_entry(
@@ -74,14 +88,19 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up BM6 sensors based on a config entry."""
+    # Migrate the legacy package's already-imported lifecycle once. Future
+    # loads use version 2 directly; only our own package is reloaded.
+    package = sys.modules[__package__]
+    if getattr(package, "LIFECYCLE_VERSION", 0) < 2:
+        await hass.async_add_executor_job(reload, package)
     coordinator = config_entry.runtime_data.coordinator
-    await coordinator.async_refresh()
 
     entities = [
         BM6VoltageSensor(coordinator),
         BM6TemperatureSensor(coordinator),
         BM6PercentageSensor(coordinator),
         BM6StateSensor(coordinator),
+        BM6PowerDirectionSensor(coordinator),
         BM6RssiSensor(coordinator),
         BM6DevicePercentageSensor(coordinator),
         BM6DeviceStateSensor(coordinator),
@@ -116,6 +135,35 @@ class BM6SensorEntity(CoordinatorEntity, SensorEntity):
         """Return a unique ID for the sensor."""
         return f"{DOMAIN}_{self._attr_translation_key.lower()}_{self._device_address}"
 
+    def _handle_coordinator_update(self) -> None:
+        """Write the entity state when coordinator data changes."""
+        self.async_write_ha_state()
+
+    @property
+    def available(self) -> bool:
+        """Return false when BM6 data is only a stale cached value."""
+        data = self.coordinator.data
+        return (
+            super().available
+            and isinstance(data, dict)
+            and data.get(KEY_AVAILABLE) is True
+            and self.coordinator.data_is_fresh()
+        )
+
+    def _liveness_attributes(self) -> Dict[str, Any]:
+        """Return attributes that explain whether the BM6 value is live."""
+        data = self.coordinator.data or {}
+        return {
+            key: data.get(key)
+            for key in [
+                KEY_AVAILABLE,
+                KEY_LAST_SUCCESSFUL_UPDATE,
+                KEY_STALE_SECONDS,
+                KEY_CONSECUTIVE_FAILURES,
+                KEY_LAST_READ_ERROR,
+            ]
+        }
+
 
 @final
 class BM6VoltageSensor(BM6SensorEntity):
@@ -127,26 +175,28 @@ class BM6VoltageSensor(BM6SensorEntity):
     _attr_native_unit_of_measurement = UnitOfElectricPotential.VOLT
     _attr_device_class = SensorDeviceClass.VOLTAGE
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_icon = "mdi:flash"
-
-    @property
-    def state(self):
-        if self.coordinator.data is None:
-            return None
-        return self.coordinator.data.get(KEY_VOLTAGE_CORRECTED)
+    _attr_icon = "mdi:car-battery"
+    _attr_suggested_display_precision = 2
 
     @property
     def native_value(self):
         if self.coordinator.data is None:
             return None
-        return self.coordinator.data.get(KEY_VOLTAGE_DEVICE)
+        return self.coordinator.data.get(KEY_VOLTAGE_CORRECTED)
 
     @property
     def extra_state_attributes(self) -> Dict[str, Any]:
+        data = self.coordinator.data or {}
         return {
-            key: self.coordinator.data.get(key)
-            for key in [KEY_VOLTAGE_DEVICE, KEY_VOLTAGE_CORRECTED]
-        }
+            key: data.get(key)
+            for key in [
+                KEY_VOLTAGE_DEVICE,
+                KEY_VOLTAGE_CORRECTED,
+                KEY_TARGET_VOLTAGE,
+                KEY_VOLTAGE_TO_TARGET,
+                KEY_VOLTAGE_CHANGE,
+            ]
+        } | self._liveness_attributes()
 
 
 @final
@@ -161,16 +211,10 @@ class BM6TemperatureSensor(BM6SensorEntity):
     _attr_icon = "mdi:thermometer"
 
     @property
-    def state(self):
-        if self.coordinator.data is None:
-            return None
-        return self.coordinator.data.get(KEY_TEMPERATURE_CORRECTED)
-
-    @property
     def native_value(self):
         if self.coordinator.data is None:
             return None
-        return self.coordinator.data.get(KEY_TEMPERATURE_DEVICE)
+        return self.coordinator.data.get(KEY_TEMPERATURE_CORRECTED)
 
     @property
     def unit_of_measurement(self):
@@ -180,14 +224,15 @@ class BM6TemperatureSensor(BM6SensorEntity):
 
     @property
     def extra_state_attributes(self) -> Dict[str, Any]:
+        data = self.coordinator.data or {}
         return {
-            key: self.coordinator.data.get(key)
+            key: data.get(key)
             for key in [
                 KEY_TEMPERATURE_DEVICE,
                 KEY_TEMPERATURE_CORRECTED,
                 KEY_TEMPERATURE_UNIT,
             ]
-        }
+        } | self._liveness_attributes()
 
 
 @final
@@ -197,36 +242,44 @@ class BM6PercentageSensor(BM6SensorEntity):
     _attr_has_entity_name = True
     _attr_translation_key = TRANSLATION_KEY_PERCENTAGE
     _attr_unit_of_measurement = PERCENTAGE
+    _attr_native_unit_of_measurement = PERCENTAGE
     _attr_device_class = SensorDeviceClass.BATTERY
     _attr_state_class = SensorStateClass.MEASUREMENT
 
     @property
-    def state(self) -> Optional[int]:
+    def native_value(self) -> Optional[float]:
         if self.coordinator.data is None:
             return None
         return self.coordinator.data.get(KEY_PERCENTAGE)
 
     @property
     def icon(self) -> str:
-        return Battery.percent_to_icon(self.state)
+        return Battery.percent_to_icon(self.native_value)
 
     @property
     def extra_state_attributes(self) -> Dict[str, Any]:
-        return {
-            key: self.coordinator.data.get(key)
-            for key in [
-                KEY_VOLTAGE_CORRECTED,
-                KEY_STATE_ALGORITHM,
-                KEY_DVR_MIN,
-                KEY_DVR_MAX,
-                KEY_CVR_MIN,
-                KEY_CVR_MAX,
-                KEY_SOD_MIN,
-                KEY_SOD_MAX,
-                KEY_SOC_MIN,
-                KEY_SOC_MAX,
-            ]
-        }
+        data = self.coordinator.data or {}
+        return (
+            {
+                key: data.get(key)
+                for key in [
+                    KEY_VOLTAGE_CORRECTED,
+                    KEY_SOC_VOLTAGE,
+                    KEY_TARGET_VOLTAGE,
+                    KEY_VOLTAGE_TO_TARGET,
+                ]
+            }
+            | {
+                key: data.get(key)
+                for key in [
+                    "soc_anchor_percentage",
+                    "soc_rate_limited",
+                    "soc_max_change",
+                    "soc_last_updated_ts",
+                ]
+            }
+            | self._liveness_attributes()
+        )
 
 
 @final
@@ -252,6 +305,10 @@ class BM6StateSensor(BM6SensorEntity):
         state = self.native_value
         if state == BatteryState.Unknown.value:
             return "mdi:battery-unknown"
+        elif state == BatteryState.Ok.value:
+            return "mdi:car-battery"
+        elif state == BatteryState.LowVoltage.value:
+            return "mdi:battery-alert"
         elif state == BatteryState.UnderVoltage.value:
             return "mdi:alert-octagon"
         elif state == BatteryState.Charging.value:
@@ -267,6 +324,50 @@ class BM6StateSensor(BM6SensorEntity):
 
 
 @final
+class BM6PowerDirectionSensor(BM6SensorEntity):
+    """Raw-voltage trend sensor."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = TRANSLATION_KEY_POWER_DIRECTION
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["charging", "discharging", "steady", "unknown"]
+
+    @property
+    def native_value(self) -> str:
+        """Return whether battery voltage is rising, falling, or steady."""
+        if self.coordinator.data is None:
+            return "unknown"
+        direction = self.coordinator.data.get(KEY_POWER_DIRECTION)
+        if direction in self._attr_options:
+            return direction
+        return "unknown"
+
+    @property
+    def icon(self) -> str:
+        """Return the icon for the current power direction."""
+        if self.native_value == "charging":
+            return "mdi:battery-charging"
+        if self.native_value == "discharging":
+            return "mdi:battery-arrow-down"
+        if self.native_value == "steady":
+            return "mdi:battery-check"
+        return "mdi:battery-unknown"
+
+    @property
+    def extra_state_attributes(self) -> Dict[str, Any]:
+        data = self.coordinator.data or {}
+        return {
+            key: data.get(key)
+            for key in [
+                KEY_VOLTAGE_DEVICE,
+                KEY_VOLTAGE_CORRECTED,
+                KEY_VOLTAGE_CHANGE,
+                KEY_VOLTAGE_TREND,
+            ]
+        } | self._liveness_attributes()
+
+
+@final
 class BM6RssiSensor(BM6SensorEntity):
     """Signal Strength RSSI sensor."""
 
@@ -276,7 +377,6 @@ class BM6RssiSensor(BM6SensorEntity):
     _attr_device_class = SensorDeviceClass.SIGNAL_STRENGTH
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:wifi"
-    _attr_entity_registry_enabled_default = False
 
     @property
     def native_value(self) -> Optional[int]:
@@ -365,13 +465,21 @@ class BM6BluetoothScannerSensor(BM6SensorEntity):
     _attr_translation_key = TRANSLATION_KEY_BLUETOOTH_SCANNER
     _attr_icon = "mdi:bluetooth"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_entity_registry_enabled_default = False
 
     @property
     def native_value(self) -> Optional[str]:
-        if self.coordinator.data is None:
-            return None
-        return self.coordinator.data.get(KEY_BLUETOOTH_SCANNER)
+        return self.coordinator._connector.get_diagnostic_data()["scanner"]
+
+    @property
+    def available(self) -> bool:
+        return self.native_value is not None
+
+    @property
+    def extra_state_attributes(self) -> Dict[str, Any]:
+        return (
+            self.coordinator._connector.get_diagnostic_data()
+            | self._liveness_attributes()
+        )
 
 
 @final

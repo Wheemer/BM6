@@ -1,0 +1,316 @@
+{
+  "title": "BM6 battery monitor",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up BM6 battery monitor",
+        "description": "Choose the BM6 device, battery chemistry, and read settings.",
+        "data": {
+          "device_address": "BM6 device",
+          "state_algorithm": "Battery calculation algorithm",
+          "battery_voltage": "Battery voltage",
+          "battery_type": "Battery type",
+          "update_interval": "Update interval",
+          "voltage_offset": "Voltage calibration",
+          "temperature_offset": "Temperature calibration",
+          "temperature_unit": "Temperature unit"
+        }
+      },
+      "custom_calculation": {
+        "title": "Battery settings",
+        "description": "Choose the battery voltage and chemistry used for percentage and status.",
+        "data": {
+          "battery_voltage": "Battery voltage",
+          "battery_type": "Battery type"
+        }
+      },
+      "custom_voltage": {
+        "title": "Custom battery voltage ranges",
+        "description": "Only change these if you selected Custom battery.",
+        "data": {
+          "custom_dvr_min": "Minimum discharging voltage (DVR)",
+          "custom_dvr_max": "Maximum discharging voltage (DVR)",
+          "custom_cvr_min": "Minimum charging voltage (CVR)",
+          "custom_cvr_max": "Maximum charging voltage (CVR)",
+          "custom_soc_min": "Minimum charge voltage (SOC)",
+          "custom_soc_max": "Maximum charge voltage (SOC)",
+          "custom_sod_min": "Minimum discharge voltage (SOD)",
+          "custom_sod_max": "Maximum discharge voltage (SOD)"
+        }
+      }
+    },
+    "abort": {
+      "no_devices_found": "No BM6 devices were found."
+    },
+    "error": {
+      "max_less_than_min": "The maximum voltage value must be greater than the minimum.",
+      "cvr_less_than_dvr": "The CVR value must be higher than the DVR value.",
+      "soc_less_than_sod": "The charge voltage range must be above the discharge voltage range."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configure BM6 battery monitor",
+        "description": "Adjust polling, calibration, battery type, and percentage calculation.",
+        "data": {
+          "state_algorithm": "Battery calculation algorithm",
+          "battery_voltage": "Battery voltage",
+          "battery_type": "Battery type",
+          "update_interval": "Update interval",
+          "voltage_offset": "Voltage calibration",
+          "temperature_offset": "Temperature calibration",
+          "temperature_unit": "Temperature unit"
+        }
+      },
+      "custom_calculation": {
+        "title": "Battery settings",
+        "description": "Choose the battery voltage and chemistry used for percentage and status.",
+        "data": {
+          "battery_voltage": "Battery voltage",
+          "battery_type": "Battery type"
+        }
+      },
+      "custom_voltage": {
+        "title": "Custom battery voltage ranges",
+        "description": "Only change these if you selected Custom battery.",
+        "data": {
+          "custom_dvr_min": "Minimum discharging voltage (DVR)",
+          "custom_dvr_max": "Maximum discharging voltage (DVR)",
+          "custom_cvr_min": "Minimum charging voltage (CVR)",
+          "custom_cvr_max": "Maximum charging voltage (CVR)",
+          "custom_soc_min": "Minimum charge voltage (SOC)",
+          "custom_soc_max": "Maximum charge voltage (SOC)",
+          "custom_sod_min": "Minimum discharge voltage (SOD)",
+          "custom_sod_max": "Maximum discharge voltage (SOD)"
+        }
+      }
+    },
+    "error": {
+      "invalid_input": "Incorrect input data.",
+      "required_field": "This field is required.",
+      "max_less_than_min": "The maximum voltage value must be greater than the minimum.",
+      "cvr_less_than_dvr": "The CVR value must be higher than the DVR value.",
+      "soc_less_than_sod": "The charge voltage range must be above the discharge voltage range."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "voltage": {
+        "name": "Voltage",
+        "state_attributes": {
+          "voltage_device": {
+            "name": "Device voltage"
+          },
+          "voltage_corrected": {
+            "name": "Corrected voltage"
+          },
+          "target_voltage": {
+            "name": "Target voltage"
+          },
+          "voltage_to_target": {
+            "name": "Voltage to target"
+          },
+          "voltage_change": {
+            "name": "Voltage change"
+          }
+        }
+      },
+      "temperature": {
+        "name": "Temperature",
+        "state_attributes": {
+          "temperature_device": {
+            "name": "Actual temperature"
+          },
+          "temperature_corrected": {
+            "name": "Corrected temperature"
+          },
+          "temperature_unit": {
+            "name": "Temperature unit"
+          }
+        }
+      },
+      "percentage": {
+        "name": "Percent",
+        "state_attributes": {
+          "voltage_corrected": {
+            "name": "Corrected voltage"
+          },
+          "percentage": {
+            "name": "Percent"
+          },
+          "state_algorithm": {
+            "name": "Battery calculation algorithm",
+            "state": {
+              "by_device": "Calculated by the BM6 device",
+              "soc_sod": "Calculated from battery voltage",
+              "cvr_dvr": "Calculated from charging/discharging voltage range"
+            }
+          },
+          "dvr_min": {
+            "name": "Minimum discharging voltage (DVR)"
+          },
+          "dvr_max": {
+            "name": "Maximum discharging voltage (DVR)"
+          },
+          "cvr_min": {
+            "name": "Minimum charging voltage (CVR)"
+          },
+          "cvr_max": {
+            "name": "Maximum charging voltage (CVR)"
+          },
+          "sod_min": {
+            "name": "Minimum discharge voltage (SOD)"
+          },
+          "sod_max": {
+            "name": "Maximum discharge voltage (SOD)"
+          },
+          "soc_min": {
+            "name": "Minimum charge voltage (SOC)"
+          },
+          "soc_max": {
+            "name": "Maximum charge voltage (SOC)"
+          }
+        }
+      },
+      "state": {
+        "name": "Battery status",
+        "state": {
+          "unknown": "Unknown",
+          "ok": "OK",
+          "low_voltage": "Low voltage",
+          "under_voltage": "Under voltage",
+          "charging": "Charging",
+          "idle": "Idle",
+          "discharging": "Discharging",
+          "over_voltage": "Over voltage"
+        }
+      },
+      "power_direction": {
+        "name": "Power direction",
+        "state": {
+          "unknown": "Unknown",
+          "charging": "Charging",
+          "discharging": "Discharging",
+          "steady": "Steady"
+        },
+        "state_attributes": {
+          "voltage_device": {
+            "name": "Device voltage"
+          },
+          "voltage_corrected": {
+            "name": "Corrected voltage"
+          },
+          "voltage_change": {
+            "name": "Last voltage change"
+          },
+          "voltage_trend": {
+            "name": "Voltage trend"
+          }
+        }
+      },
+      "rssi": {
+        "name": "Signal strength (RSSI)"
+      },
+      "device_percentage": {
+        "name": "Device reported percent"
+      },
+      "device_state": {
+        "name": "Device state",
+        "state": {
+          "unknown": "Unknown",
+          "ok": "OK",
+          "low_voltage": "Low voltage",
+          "charging": "Charging"
+        }
+      },
+      "rapid_acceleration": {
+        "name": "Rapid acceleration"
+      },
+      "rapid_deceleration": {
+        "name": "Rapid deceleration"
+      },
+      "bluetooth_scanner": {
+        "name": "Bluetooth scanner"
+      }
+    },
+    "number": {
+      "voltage_offset": {
+        "name": "Voltage calibration"
+      },
+      "target_voltage": {
+        "name": "Fallback target voltage"
+      },
+      "update_interval": {
+        "name": "Update interval"
+      }
+    },
+    "select": {
+      "battery_type": {
+        "name": "Battery type",
+        "state": {
+          "fla": "Lead-acid",
+          "agm": "Absorbent glass mat (AGM)",
+          "gel": "Gel cell (GEL)",
+          "nicd": "Nickel-cadmium (NiCd)",
+          "nimh": "Nickel-metal hydride (NiMH)",
+          "liion": "Lithium-ion (Li-ion)",
+          "lifepo4": "Lithium iron phosphate (LiFePO4)",
+          "lto": "Lithium titanate (LTO)"
+        }
+      }
+    }
+  },
+  "selector": {
+    "battery_voltage": {
+      "options": {
+        "6v": "6 Volt",
+        "12v": "12 Volt"
+      }
+    },
+    "battery_type": {
+      "options": {
+        "fla": "Lead-acid",
+        "agm": "Absorbent glass mat (AGM)",
+        "gel": "Gel cell (GEL)",
+        "nicd": "Nickel-cadmium (NiCd)",
+        "nimh": "Nickel-metal hydride (NiMH)",
+        "liion": "Lithium-ion (Li-ion)",
+        "lifepo4": "Lithium iron phosphate (LiFePO4)",
+        "lto": "Lithium titanate (LTO)",
+        "custom": "Custom battery"
+      }
+    },
+    "battery_state_algorithm": {
+      "options": {
+        "by_device": "Use BM6 device value",
+        "soc_sod": "Calculate from battery voltage",
+        "cvr_dvr": "Calculate from charging/discharging voltage range"
+      }
+    },
+    "battery_state": {
+      "options": {
+        "unknown": "Unknown",
+        "ok": "OK",
+        "low_voltage": "Low voltage",
+        "under_voltage": "Under voltage",
+        "charging": "Charging",
+        "idle": "Idle",
+        "discharging": "Discharging",
+        "over_voltage": "Over voltage"
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "start_ok": "OK state started",
+      "start_low_voltage": "Low voltage started",
+      "under_voltage": "Under voltage",
+      "start_discharging": "Discharging started",
+      "start_idle": "Idle state started",
+      "start_charging": "Charging started",
+      "over_voltage": "Over voltage",
+      "state_changed": "State changed"
+    }
+  }
+}
