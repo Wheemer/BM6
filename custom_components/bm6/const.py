@@ -6,11 +6,15 @@ from homeassistant.const import Platform, UnitOfTemperature
 
 NAME = "Battery Monitor BM6"
 DOMAIN = "bm6"
-VERSION = "1.0.3"
+VERSION = "1.0.30"
 MIN_REQUIRED_HA_VERSION = "2025.1.1"
 
-COMPONENT = "component"
-PLATFORMS: set[Platform] = {Platform.SENSOR}
+PLATFORMS: set[Platform] = {
+    Platform.SENSOR,
+    Platform.NUMBER,
+    Platform.SELECT,
+    Platform.BINARY_SENSOR,
+}
 
 # BM6 Bluetooth Device parameters
 # Characteristic UUIDs for the BM6 device
@@ -52,10 +56,13 @@ CONF_VOLTAGE_OFFSET = "voltage_offset"
 CONF_TEMPERATURE_OFFSET = "temperature_offset"
 CONF_TEMPERATURE_UNIT = "temperature_unit"
 CONF_BLUETOOTH_SCANNER = "bluetooth_scanner"
+CONF_TARGET_VOLTAGE = "target_voltage"
+CONF_LAST_DATA = "last_data"
 
 # Default values
-DEFAULT_UPDATE_INTERVAL = 60
+DEFAULT_UPDATE_INTERVAL = 30
 DEFAULT_VOLTAGE_OFFSET = 0.0
+DEFAULT_TARGET_VOLTAGE = 14.6
 DEFAULT_TEMPERATURE_OFFSET = 0.0
 DEFAULT_TEMPERATURE_UNIT = UnitOfTemperature.CELSIUS
 
@@ -80,10 +87,22 @@ TRANSLATION_KEY_BATTERY_STATE_ALGORITHM = "battery_state_algorithm"
 TRANSLATION_KEY_BATTERY_VOLTAGE = "battery_voltage"
 TRANSLATION_KEY_BATTERY_TYPE = "battery_type"
 TRANSLATION_KEY_BLUETOOTH_SCANNER = "bluetooth_scanner"
+TRANSLATION_KEY_VOLTAGE_OFFSET = "voltage_offset"
+TRANSLATION_KEY_TARGET_VOLTAGE = "target_voltage"
+TRANSLATION_KEY_UPDATE_INTERVAL = "update_interval"
+TRANSLATION_KEY_POWER_DIRECTION = "power_direction"
 
 # Keys for DataUpdateCoordinator
 KEY_VOLTAGE_DEVICE = "voltage_device"
 KEY_VOLTAGE_CORRECTED = "voltage_corrected"
+KEY_TARGET_VOLTAGE = "target_voltage"
+KEY_VOLTAGE_TO_TARGET = "voltage_to_target"
+KEY_VOLTAGE_CHANGE = "voltage_change"
+KEY_VOLTAGE_TREND = "voltage_trend"
+KEY_RAW_VOLTAGE_WINDOW = "raw_voltage_window"
+KEY_SOC_VOLTAGE = "soc_voltage"
+KEY_CHARGING = "charging"
+KEY_POWER_DIRECTION = "power_direction"
 KEY_TEMPERATURE_DEVICE = "temperature_device"
 KEY_TEMPERATURE_UNIT = "temperature_unit"
 KEY_TEMPERATURE_CORRECTED = "temperature_corrected"
@@ -104,3 +123,8 @@ KEY_DEVICE_STATE = "device_state"
 KEY_RAPID_ACCELERATION = "rapid_acceleration"
 KEY_RAPID_DECELERATION = "rapid_deceleration"
 KEY_BLUETOOTH_SCANNER = "bluetooth_scanner"
+KEY_AVAILABLE = "available"
+KEY_LAST_SUCCESSFUL_UPDATE = "last_successful_update"
+KEY_LAST_READ_ERROR = "last_read_error"
+KEY_CONSECUTIVE_FAILURES = "consecutive_failures"
+KEY_STALE_SECONDS = "stale_seconds"

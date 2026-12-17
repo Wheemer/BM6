@@ -266,10 +266,10 @@ battery_voltage_ranges = {
         sod=VoltageRange(10.0, 12.0),
     ),
     (BatteryType.LiFePO4, BatteryVoltage.V12): BatteryRange(
-        dvr=VoltageRange(12.0, 13.5),
-        cvr=VoltageRange(14.6, 15.0),
-        soc=VoltageRange(13.0, 13.5),
-        sod=VoltageRange(12.0, 13.0),
+        dvr=VoltageRange(12.0, 13.6),
+        cvr=VoltageRange(14.4, 14.6),
+        soc=VoltageRange(12.8, 13.6),
+        sod=VoltageRange(12.0, 12.8),
     ),
     (BatteryType.LTO, BatteryVoltage.V6): BatteryRange(
         dvr=VoltageRange(5.4, 6.6),
@@ -372,8 +372,8 @@ class Battery:
             self._percent = real_time_data.Percent
             self._state = self._bm6_status_to_battery_state(real_time_data.State)
         else:
-            self._update_percent()
             self._update_state()
+            self._update_percent()
 
     def _update_state(self):
         """Update the state of the battery based on its voltage."""
